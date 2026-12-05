@@ -1,0 +1,273 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  name          String
+  phone         String   @default("")
+  address       String   @default("")
+  aimNote       String   @default("")
+  notifyOnReady Boolean  @default(true)
+  active        Boolean  @default(true)
+  roleId        String
+  role          Role     @relation(fields: [roleId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  enrollments   Enrollment[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  messages      ContactMessage[]
+  jobsCreated   Job[]
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  description String
+  users       User[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  name        String
+  description String
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model Skill {
+  id           String        @id @default(cuid())
+  name         String
+  slug         String        @unique
+  domain       String
+  summary      String
+  roleSkills   RoleSkill[]
+  moduleSkills ModuleSkill[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model TargetRole {
+  id          String       @id @default(cuid())
+  name        String
+  slug        String       @unique
+  summary     String
+  horizon     String
+  published   Boolean      @default(false)
+  roleSkills  RoleSkill[]
+  modules     Module[]
+  enrollments Enrollment[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model RoleSkill {
+  targetRoleId String
+  skillId      String
+  required     Boolean    @default(true)
+  sortOrder    Int        @default(0)
+  targetRole   TargetRole @relation(fields: [targetRoleId], references: [id], onDelete: Cascade)
+  skill        Skill      @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([targetRoleId, skillId])
+  @@index([skillId])
+}
+
+model Module {
+  id           String           @id @default(cuid())
+  targetRoleId String
+  targetRole   TargetRole       @relation(fields: [targetRoleId], references: [id], onDelete: Cascade)
+  title        String
+  slug         String
+  summary      String
+  body         String
+  practice     String
+  position     Int
+  hours        Int              @default(2)
+  moduleSkills ModuleSkill[]
+  progress     ModuleProgress[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([targetRoleId, slug])
+  @@unique([targetRoleId, position])
+  @@index([targetRoleId])
+}
+
+model ModuleSkill {
+  moduleId String
+  skillId  String
+  module   Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  skill    Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([moduleId, skillId])
+  @@index([skillId])
+}
+
+model Enrollment {
+  id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetRoleId  String
+  targetRole    TargetRole       @relation(fields: [targetRoleId], references: [id], onDelete: Restrict)
+  active        Boolean          @default(true)
+  note          String           @default("")
+  startedAt     DateTime         @default(now())
+  progress      ModuleProgress[]
+  jobs          Job[]
+  notifications Notification[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@unique([userId, targetRoleId])
+  @@index([userId])
+  @@index([targetRoleId])
+}
+
+model ModuleProgress {
+  id           String     @id @default(cuid())
+  enrollmentId String
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  moduleId     String
+  module       Module     @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  status       String     @default("locked")
+  note         String     @default("")
+  completedAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([enrollmentId, moduleId])
+  @@index([status])
+  @@index([moduleId])
+}
+
+model Notification {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  body         String
+  read         Boolean     @default(false)
+  enrollmentId String?
+  enrollment   Enrollment? @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
+
+  @@index([userId, read])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  detail    String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity])
+}
+
+model MediaAsset {
+  id        String   @id @default(cuid())
+  name      String
+  path      String
+  mime      String
+  note      String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model BlogPost {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  excerpt     String
+  content     String
+  published   Boolean  @default(false)
+  authorName  String
+  publishedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String
+  message   String
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model Testimonial {
+  id        String  @id @default(cuid())
+  name      String
+  role      String
+  quote     String
+  published Boolean @default(true)
+  sortOrder Int     @default(0)
+}
+
+model PricingPlan {
+  id          String  @id @default(cuid())
+  name        String
+  price       String
+  period      String
+  description String
+  features    String
+  highlighted Boolean @default(false)
+  sortOrder   Int     @default(0)
+}
+
+model Job {
+  id           String      @id @default(cuid())
+  type         String
+  payload      String
+  status       String      @default("pending")
+  runAt        DateTime    @default(now())
+  attempts     Int         @default(0)
+  lastError    String      @default("")
+  result       String      @default("")
+  enrollmentId String?
+  enrollment   Enrollment? @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+  createdById  String?
+  createdBy    User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([status, runAt])
+  @@index([type])
+}
